@@ -11,6 +11,7 @@
     "ultralytics/**",
     "yolox/**",
     "rfdetr/**",
+    "rfdetr_v1_12/**",
     "evaluation/**",
     "detection_common/**"
   ],
@@ -19,6 +20,7 @@
     "ultralytics": true,
     "yolox": true,
     "rfdetr": true,
+    "rfdetr_v1_12": true,
     "evaluation": true,
     "detection_common": true,
     "notebook-tools": true,

@@ -5,6 +5,7 @@
     { "name": "Ultralytics", "path": "ultralytics" },
     { "name": "YOLOX", "path": "yolox" },
     { "name": "RF-DETR", "path": "rfdetr" },
+    { "name": "RF-DETR v1.12.x", "path": "rfdetr_v1_12" },
     { "name": "Evaluation", "path": "evaluation" },
     { "name": "iOS", "path": "ios"},
     { "name": "Detection Common", "path": "detection_common" },

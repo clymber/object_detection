@@ -38,7 +38,7 @@ def test_increment_path_skips_occupied_suffixes(tmp_path: Path) -> None:
     assert increment_path(tmp_path / "experiment") == tmp_path / "experiment-4"
 
 
-@pytest.mark.parametrize("model", ["rfdetr_small", "rfdetr_nano"])
+@pytest.mark.parametrize("model", ["rfdetr_small", "rfdetr_nano", "rfdetr_large"])
 def test_allocate_run_directory_uses_utc_timestamp_and_reserves_path(
     tmp_path: Path, model: str
 ) -> None:

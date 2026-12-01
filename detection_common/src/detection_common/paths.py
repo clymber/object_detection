@@ -13,7 +13,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 MODEL_IDS = frozenset(
-    {"yolo11n", "yolox_tiny", "yolox_nano", "rfdetr_small", "rfdetr_nano"}
+    {
+        "yolo11n", "yolox_tiny", "yolox_nano",
+        "rfdetr_small", "rfdetr_nano", "rfdetr_large",
+    }
 )
 
 

@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
-PROJECTS = {"dataset", "ultralytics", "yolox", "rfdetr", "evaluation"}
+PROJECTS = {"dataset", "ultralytics", "yolox", "rfdetr", "rfdetr_v1_12", "evaluation"}
 STATUSES = {"pending", "inactivated", "finished", "error", "running"}
 
 

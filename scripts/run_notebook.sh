@@ -9,7 +9,7 @@ fi
 notebook="$1"
 
 workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-subprojects=("dataset" "ultralytics" "yolox" "rfdetr" "evaluation")
+subprojects=("dataset" "ultralytics" "yolox" "rfdetr" "rfdetr_v1_12" "evaluation")
 
 matches=()
 
@@ -51,6 +51,7 @@ case "$notebook" in
     ultralytics/notebooks/*.ipynb) project=ultralytics ;;
     yolox/notebooks/*.ipynb) project=yolox ;;
     rfdetr/notebooks/*.ipynb) project=rfdetr ;;
+    rfdetr_v1_12/notebooks/*.ipynb) project=rfdetr_v1_12 ;;
     evaluation/notebooks/*.ipynb) project=evaluation ;;
     *)
         printf 'Notebook must be under a project notebooks directory: %s\n' \

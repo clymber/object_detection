@@ -257,5 +257,71 @@
     "path": "evaluation/notebooks/nb05.05-basketball_runtime_comparison.py",
     "status": "inactivated",
     "log": "outputs/notebook_logs/evaluation/nb05.05-basketball_runtime_comparison.log"
+  },
+  {
+    "env": {
+      "WORLD_SIZE": "1",
+      "RFDETR_MODEL_SIZE": "nano",
+      "RFDETR_MODE": "fresh",
+      "RFDETR_RUN_DIR": "",
+      "RFDETR_SMOKE": "0",
+      "RFDETR_EPOCHS": "100",
+      "RFDETR_BATCH_SIZE": "4",
+      "RFDETR_GRAD_ACCUM_STEPS": "1",
+      "RFDETR_RESOLUTION": "640",
+      "RFDETR_SEED": "42",
+      "RFDETR_NUM_WORKERS": "0",
+      "RFDETR_LR": "0.0001",
+      "RFDETR_LR_ENCODER": "0.00015",
+      "RFDETR_AMP": "1",
+      "RFDETR_GRADIENT_CHECKPOINTING": "0",
+      "RFDETR_EARLY_STOPPING": "1",
+      "RFDETR_EARLY_STOPPING_PATIENCE": "10",
+      "RFDETR_EARLY_STOPPING_MIN_DELTA": "0.001",
+      "RFDETR_EARLY_STOPPING_USE_EMA": "1",
+      "RFDETR_BENCHMARK": "1"
+    },
+    "path": "rfdetr_v1_12/notebooks/nb06.01.01-rfdetr_nano-basketball.py",
+    "status": "inactivated",
+    "log": "outputs/notebook_logs/rfdetr_v1_12/nb06.01.01-rfdetr_nano-basketball.log"
+  },
+  {
+    "env": {},
+    "path": "rfdetr_v1_12/notebooks/nb06.01.02-rfdetr_nano-basketball-export.py",
+    "status": "inactivated",
+    "log": "outputs/notebook_logs/rfdetr_v1_12/nb06.01.02-rfdetr_nano-basketball-export.log"
+  },
+  {
+    "env": {
+      "WORLD_SIZE": "1",
+      "RFDETR_MODEL_SIZE": "large",
+      "RFDETR_MODE": "fresh",
+      "RFDETR_RUN_DIR": "",
+      "RFDETR_SMOKE": "0",
+      "RFDETR_EPOCHS": "100",
+      "RFDETR_BATCH_SIZE": "4",
+      "RFDETR_GRAD_ACCUM_STEPS": "1",
+      "RFDETR_RESOLUTION": "704",
+      "RFDETR_SEED": "42",
+      "RFDETR_NUM_WORKERS": "0",
+      "RFDETR_LR": "0.0001",
+      "RFDETR_LR_ENCODER": "0.00015",
+      "RFDETR_AMP": "1",
+      "RFDETR_GRADIENT_CHECKPOINTING": "0",
+      "RFDETR_EARLY_STOPPING": "1",
+      "RFDETR_EARLY_STOPPING_PATIENCE": "10",
+      "RFDETR_EARLY_STOPPING_MIN_DELTA": "0.001",
+      "RFDETR_EARLY_STOPPING_USE_EMA": "1",
+      "RFDETR_BENCHMARK": "1"
+    },
+    "path": "rfdetr_v1_12/notebooks/nb06.02.01-rfdetr_large-basketball.py",
+    "status": "inactivated",
+    "log": "outputs/notebook_logs/rfdetr_v1_12/nb06.02.01-rfdetr_large-basketball.log"
+  },
+  {
+    "env": {},
+    "path": "rfdetr_v1_12/notebooks/nb06.02.02-rfdetr_large-basketball-export.py",
+    "status": "inactivated",
+    "log": "outputs/notebook_logs/rfdetr_v1_12/nb06.02.02-rfdetr_large-basketball-export.log"
   }
 ]

@@ -34,7 +34,7 @@ from .baseline import find_latest_path
 from .config import WORKSPACE_ROOT
 from .run_protocol import read_run_protocol, read_training_record
 
-MODELS = ("rfdetr_small", "rfdetr_nano", "yolox_nano")
+MODELS = ("rfdetr_small", "rfdetr_nano", "rfdetr_large", "yolox_nano")
 FORMATS = ("pytorch", "onnx", "coreml")
 TIMING_BOUNDARIES = "decoded-RGB-to-source-COCO;preprocess+predict+postprocess;synchronous"
 HOST_TIMING = {"warmups": 5, "samples": 100, "repetitions": 1}
