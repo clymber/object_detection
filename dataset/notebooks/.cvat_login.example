@@ -1,0 +1,4 @@
+[cvat]
+url = http://localhost:8080
+username = YOUR_CVAT_USERNAME
+password = YOUR_CVAT_PASSWORD

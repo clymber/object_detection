@@ -1,0 +1,36 @@
+# Copy to .cvat_export.toml and set the project number from your CVAT URL.
+# Edit this file's local copy; no notebook settings edits are needed.
+# Credentials are read from .cvat_login.
+project_id = 123
+dataset_name = "reviewed_video"
+
+# "auto" chooses the next patch version, starting at 0.0.1 for a new dataset.
+# Set an explicit version, for example "0.0.1", when needed.
+version = "auto"
+
+# Paths are absolute or relative to the workspace root.
+# The media directory may be flat or contain train/val/test folders.
+video_dir = "data/sources/downloads"
+
+# Select whole frames. All required tags and at least one any_tags value
+# (when nonempty) must match; excluded tags must be absent. Extra tags are kept.
+required_tags = ["reviewed"]
+any_tags = []
+excluded_tags = []
+
+# Empty arrays select all project tasks and discover all rectangle classes.
+# Examples: task_ids = [12, 15]; object_labels = ["basketball", "football"].
+task_ids = []
+object_labels = []
+
+# "auto" downloads a fresh saved-annotation snapshot. To reuse a cached one,
+# set snapshot_dir to its outputs/dataset/cvat_review_exports/snapshot_... path.
+snapshot_dir = "auto"
+
+# "auto" paths use the workspace's shared DATA_ROOT and OUTPUT_ROOT defaults.
+exports_root = "auto"  # DATA_ROOT/cvat/exports
+cache_root = "auto"    # OUTPUT_ROOT/dataset/cvat_review_exports
+login_file = "auto"    # dataset/notebooks/.cvat_login
+ffprobe = "auto"       # Discover FFprobe, or set an executable path.
+
+# Video IDs are always project_<project_id>_task_<task_id>, assigned automatically.
