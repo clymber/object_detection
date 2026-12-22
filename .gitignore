@@ -43,8 +43,6 @@ runs/
 
 # outputs
 outputs/*
-!outputs/reports/
-!outputs/reports/**
 
 # Datasets / downloaded demo data
 data/raw/
@@ -147,6 +145,8 @@ celerybeat.pid
 .env
 .envrc
 /.roboflow_api_key
+/dataset/notebooks/.cvat_login
+/dataset/notebooks/.cvat_export.toml
 .venv
 .venv-renku/
 .venv-renku-rfdetr/
