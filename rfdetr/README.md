@@ -127,6 +127,52 @@ export replaces that set; validation never replaces it. Reports live under
 `export_validation` link. Stage writes are locked and manifests update atomically.
 Training checkpoints and provenance remain unchanged.
 
+## CVAT preliminary annotations
+
+Use [nb04.05](notebooks/nb04.05-rfdetr_small-cvat_preannotation.py) in the
+`object-detection-rfdetr` kernel to generate four CVAT 1.1 XML files for the
+videos already in project 2, Tasks 6, 7, 8, and 9. Predictions are independent
+frame-level rectangles, without object tracking. The notebook only reads CVAT;
+upload files later through each existing task's **Upload annotations** action.
+Task 8's prediction-only file does not merge or change its current manual work.
+An upload would replace the selected task's annotations, so inspect and preserve
+existing work before deciding to import.
+
+Provide `CVAT_TOKEN`, or `CVAT_USERNAME` and `CVAT_PASSWORD` through the
+environment; interactive execution prompts for missing credentials. To run away
+from the server, set `RFDETR_CVAT_SNAPSHOT` to a saved `cvat_metadata.json` path.
+No credentials are written into generated artifacts.
+
+Outputs live under `outputs/rfdetr/cvat_preannotation/<execution_id>/` with
+XML, per-frame JSONL, previews, metadata, and a task summary. Default execution
+processes all frames. Set `RFDETR_CVAT_MAX_FRAMES=3` for a bounded check and
+`RFDETR_CVAT_DEVICE=cpu` for deterministic CPU execution; sample XML lives under
+`samples/` and must not be used as a full-task replacement. Model selection can
+be pinned with `RFDETR_CVAT_CHECKPOINT`; the default selects the latest completed
+full-data RF-DETR Small basketball checkpoint. Live metadata is an observation;
+recheck annotations before a later import.
+
+After synchronization, a bounded unattended run uses the project kernel:
+
+```bash
+RFDETR_CVAT_MAX_FRAMES=3 RFDETR_CVAT_DEVICE=cpu \
+  make run-notebook \
+  NOTEBOOK=rfdetr/notebooks/nb04.05-rfdetr_small-cvat_preannotation.ipynb
+```
+
+With a complete execution, re-export XML at the same or a higher confidence
+threshold without running the model again:
+
+```python
+from pathlib import Path
+from rfdetr_pipeline.cvat_preannotation import regenerate_annotations
+
+regenerated = regenerate_annotations(Path("<execution directory>"), 0.35)
+```
+
+Lowering the threshold requires new predictions. Final reviewed dataset releases
+under `data/cvat/exports/basketball_videos/v<version>/` are a separate step.
+
 CPU/FP32 is the checkpoint and ONNX Runtime default on Mac and Renku. macOS also
 defaults to Core ML FP16 with `all` compute units. `CPU_THREADS` defaults to four.
 Parity retains the fixed development selection and tolerances. These host
