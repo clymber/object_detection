@@ -226,24 +226,36 @@ def prepare_experiment(
     source_notebook: str,
     env_prefix: str,
     resume_run_dir: str | None = None,
+    settings: ProducerSettings | None = None,
+    device: str | None = None,
 ) -> PreparedExperiment:
-    """Resolve training controls and paths for a versioned COCO dataset run."""
+    """
+    Resolve a notebook experiment from explicit settings or legacy environment flags.
+    """
     summary = dataset.summary()
     key = f"{env_prefix}_RESUME_RUN"
     if resume_run_dir is None:
         os.environ.pop(key, None)
     else:
         os.environ[key] = resume_run_dir
-    training = yolox.training_settings_from_env(
-        default_epochs=100, env_prefix=env_prefix
-    )
-    settings = (
-        settings_from_run(training.resolved_resume_run_dir)
-        if training.run_mode is yolox.RunMode.RESUME
-        else ProducerSettings(training)
-    )
+    if settings is None:
+        training = yolox.training_settings_from_env(
+            default_epochs=100, env_prefix=env_prefix
+        )
+        settings = (
+            settings_from_run(training.resolved_resume_run_dir)
+            if training.run_mode is yolox.RunMode.RESUME
+            else ProducerSettings(training)
+        )
+    elif resume_run_dir is not None:
+        raise ValueError("Set resume_run_dir in explicit training settings instead")
     training = settings.training
     settings.validate()
+    selected_device = torch.device(device or Device.auto_choose())
+    if selected_device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but PyTorch CUDA is unavailable")
+    if selected_device.type == "mps" and not torch.backends.mps.is_available():
+        raise RuntimeError("MPS was requested but PyTorch MPS is unavailable")
     paths = resolve_dataset_paths(dataset.coco, smoke_run=training.smoke_run)
     model = variant(
         model_name, logical_dataset=logical_dataset, source_notebook=source_notebook
@@ -257,7 +269,7 @@ def prepare_experiment(
         if not (run_dir / "weights/last_ckpt.pth").is_file():
             raise FileNotFoundError(f"Resume checkpoint not found in {run_dir}")
     prepare_run(run_dir, paths, settings, model, original_utc=original_utc)
-    device = torch.device(Device.auto_choose())
+    device = selected_device
     if device.type == "mps":
         yolox.patch_mps_compatibility()
     pretrained = WORKSPACE_ROOT / "models/pretrained/yolox" / f"{model.name}.pth"

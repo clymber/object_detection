@@ -125,3 +125,47 @@ YOLOX preserves saved resolution, classes, seed, EMA/regular weights and NMS IoU
 Both exported graphs retain raw grids with external decoding and class-aware CPU
 NMS. Core ML retains its fixed batch-one trace and iOS 16 target. The standalone
 baseline export CLI remains unchanged.
+
+## Basketball-video fine-tuning and ONNX comparison
+
+The new workflow uses a pinned reviewed-frame release from
+`data/cvat/exports/basketball_videos/`. Prepare its COCO **image** export once
+in the dataset environment, or upload that prepared export to Renku:
+
+```bash
+conda run -p .conda/envs/object-detection-dataset \
+  python -m dataset_builder.video_dataset \
+  --dataset-root data/cvat/exports/basketball_videos \
+  --version 0.0.23 \
+  --dst data/composed/basketball_videos-v0.0.23/coco
+```
+
+Keep `annotations/`, `images/`, and `metadata/video_frames.json` together.
+Set `DATASET_DIR` and `SOURCE_VERSION` in all three notebooks to the same export.
+The notebooks verify source-frame membership, disjoint source videos, and image
+checksums. They use the shared data/output roots, including absolute environment
+overrides on Renku.
+
+1. Run [nb03.06.02](notebooks/nb03.06.02-yolox_nano-basketball_videos-export.py)
+   with `RUN_DIR=None` to export the official 80-class Nano checkpoint.
+2. Run [nb05.06](../evaluation/notebooks/nb05.06-yolox_nano-basketball_videos_comparison.py)
+   with `FINE_TUNED_MANIFEST=None` to evaluate its ONNX baseline on `test`.
+3. Run [nb03.06.01](notebooks/nb03.06.01-yolox_nano-basketball_videos.py) to
+   train on `train` and select the best checkpoint using validation AP50–95.
+   Use `SMOKE_RUN=True` for a two-epoch development run before full CUDA training.
+4. Copy the printed full `RUN_DIR` into `nb03.06.02` and export its checkpoint.
+5. Copy the printed `FINE_TUNED_MANIFEST` into `nb05.06` and rerun it to save
+   the comparison. Compatible baseline predictions are reused.
+
+Training/export uses `object-detection-yolox`; evaluation uses
+`object-detection-evaluation`. Both ONNX graphs use 640 × 640 FP32 inputs,
+external grid decoding, and the same basketball postprocessing. The official
+head stays intact; its `sports ball` channel maps to basketball. The trained
+head has one basketball class. Reports contain F1, AP50, AP50–95, precision,
+recall, and their signed absolute changes.
+
+Models and export manifests live below
+`models/exports/basketball_videos/yolox_nano/`; parity diagnostics live below
+`outputs/exports/basketball_videos/yolox_nano/`. Training runs live below
+`outputs/runs/basketball_videos/`. Set `REEXPORT=True` only to replace an export.
+Evaluation runs in `nb05.06`, without training or checkpoint-framework imports.

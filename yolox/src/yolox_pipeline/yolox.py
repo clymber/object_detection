@@ -1262,8 +1262,14 @@ def write_run_metadata(
 
     metadata = {
         "project_name": exp.exp_name,
-        "dataset": str(dataset_dir.relative_to(project_root)),
-        "pretrained_checkpoint": str(pretrained_path.relative_to(project_root)),
+        "dataset": str(
+            dataset_dir.relative_to(project_root)
+            if dataset_dir.is_relative_to(project_root) else dataset_dir
+        ),
+        "pretrained_checkpoint": str(
+            pretrained_path.relative_to(project_root)
+            if pretrained_path.is_relative_to(project_root) else pretrained_path
+        ),
         "classes": list(class_names),
         "epochs": exp.max_epoch,
         "batch_size": settings.batch_size,
