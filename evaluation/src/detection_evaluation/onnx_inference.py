@@ -323,10 +323,14 @@ def create_session(model_path: Path | str, mode: ProviderMode) -> Any:
     return ort.InferenceSession(str(model_path), providers=list(mode.providers))
 
 
-def validate_session_contract(session: Any, family: ModelFamilies) -> SessionContract:
+def validate_session_contract(
+    session: Any, family: ModelFamilies, *, num_classes: int = 1
+) -> SessionContract:
     """
     Validate the fixed batch-one detector contract used by this comparison.
     """
+    if type(num_classes) is not int or num_classes < 1:
+        raise ValueError("num_classes must be a positive integer")
     if not isinstance(family, ModelFamilies):
         raise ValueError(f"Unsupported model family: {family}")
     inputs = session.get_inputs()
@@ -346,7 +350,7 @@ def validate_session_contract(session: Any, family: ModelFamilies) -> SessionCon
     output_shapes = {output.name: list(output.shape) for output in outputs}
     anchor_count = sum((height // stride) * (width // stride) for stride in (8, 16, 32))
     if family is ModelFamilies.YOLOX:
-        if output_shapes != {"output": [1, anchor_count, 6]}:
+        if output_shapes != {"output": [1, anchor_count, 5 + num_classes]}:
             raise ValueError(f"Unexpected YOLOX outputs: {output_shapes}")
     elif family is ModelFamilies.YOLO11:
         if output_shapes != {"output0": [1, 5, anchor_count]}:

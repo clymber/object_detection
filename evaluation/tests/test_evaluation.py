@@ -14,6 +14,7 @@ from detection_evaluation import (
     write_comparison,
     write_prediction_artifact,
 )
+from detection_evaluation.metrics import match_prediction_counts
 
 
 @pytest.fixture
@@ -144,6 +145,32 @@ def test_duplicate_miss_and_negative_false_positive(annotations: Path) -> None:
     assert metrics["f1"] == pytest.approx(0.4)
     assert metrics["false_positives_per_negative_image"] == 1
     assert metrics["negative_image_false_positive_fraction"] == 1
+
+
+def test_box_counts_reject_duplicate_and_wrong_category_matches() -> None:
+    """
+    Count a ground-truth box once and preserve misses and background detections.
+    """
+    targets = [prediction(), {**prediction(), "bbox": [30, 30, 10, 12]}]
+    detections = [
+        prediction(score=0.8),
+        {**prediction(score=0.95), "bbox": [30, 30, 10, 12], "category_id": 9},
+        prediction(score=0.9),
+    ]
+    assert match_prediction_counts(targets, detections) == {
+        "ground_truth": 2,
+        "predicted": 3,
+        "true_positives": 1,
+        "false_positives": 2,
+        "false_negatives": 1,
+    }
+    assert match_prediction_counts([], [prediction()]) == {
+        "ground_truth": 0,
+        "predicted": 1,
+        "true_positives": 0,
+        "false_positives": 1,
+        "false_negatives": 0,
+    }
 
 
 def test_ap_floor_is_separate_from_operating_threshold(annotations: Path) -> None:
