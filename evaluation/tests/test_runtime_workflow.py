@@ -21,8 +21,8 @@ from detection_evaluation import (
     start_training_attempt,
 )
 from detection_evaluation import runtime_comparison as comparison
-from detection_evaluation import runtime_workflow as workflow
 from detection_evaluation import runtime_stages as stages
+from detection_evaluation import runtime_workflow as workflow
 
 
 @pytest.fixture
@@ -176,6 +176,76 @@ def test_discovery_uses_mtime_tiebreak_and_exact_override(fixture_run, tmp_path)
     with pytest.raises(FileNotFoundError):
         workflow.select_run(run.parent, "yolox_nano", invalid)
     assert not workflow.eligible_run(run, "rfdetr_nano")
+
+
+@pytest.mark.parametrize("matching_timing", [False, True])
+def test_runtime_notebook_keeps_versions_and_timing_groups_distinct(
+    tmp_path, monkeypatch, matching_timing,
+):
+    """
+    Keep both Nano rows and prevent timing group collisions across dataset reports.
+    """
+    from runpy import run_path
+
+    import detection_common
+    import IPython.display
+    import pandas as pd
+
+    from detection_evaluation import config
+
+    monkeypatch.setattr(config, "DATA_ROOT", tmp_path / "data")
+    monkeypatch.setattr(config, "OUTPUT_ROOT", tmp_path / "outputs")
+    monkeypatch.setattr(config, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(detection_common, "configure_stdio_relative_path", lambda *a: None)
+    monkeypatch.setattr(IPython.display, "display", lambda *args: None)
+    calls = []
+
+    def compare(**kwargs):
+        """
+        Supply valid report tables with deliberately colliding local timing groups.
+        """
+        calls.append(kwargs)
+        kwargs["output_dir"].mkdir(parents=True, exist_ok=True)
+        write_json(kwargs["output_dir"] / "report.json", {
+            "timing_groups": [{
+                "host": "same-host" if matching_timing else kwargs["dataset_dir"].parent.name
+            }],
+        })
+        selections = []
+        for model in kwargs["models"]:
+            if model.startswith("rfdetr"):
+                run = kwargs["runs_dir"] / model
+                run.mkdir(parents=True)
+                write_json(run / "run_config.json", {"rfdetr_version": (
+                    "1.12.1" if kwargs["runs_dir"].name == "rfdetr_v1_12" else "1.11.2"
+                )})
+                selections.append({"model": model, "run_dir": str(run)})
+        return {
+            "selections": selections,
+            "table": pd.DataFrame([
+                {"model": model, "runtime": "pytorch", "split": "test",
+                 "status": "completed", "accepted": True, "timing_group": 1,
+                 "resolution": 704 if model == "rfdetr_large" else 640,
+                 "delta_ap50_95": 0.0}
+                for model in kwargs["models"]
+            ]),
+            **{f"{name}_path": kwargs["output_dir"] / f"report.{name}"
+               for name in ("csv", "json", "markdown")},
+        }
+
+    monkeypatch.setattr(comparison, "compare_runtime_results", compare)
+    notebook = Path(__file__).parents[1] / "notebooks/nb05.05-basketball_runtime_comparison.py"
+    result = run_path(str(notebook))
+    table = result["version_comparison"]
+    nano = table[table["model"] == "rfdetr_nano"]
+    assert nano["rfdetr_version"].tolist() == ["1.11.2", "1.12.1"]
+    assert nano["timing_group"].nunique() == (1 if matching_timing else 2)
+    assert table.loc[table["model"] == "rfdetr_large", "resolution"].item() == 704
+    assert (table["delta_ap50_95"] == 0.0).all()
+    assert calls[0]["dataset_dir"].parent.name == "basketball-v0.1"
+    assert calls[1]["dataset_dir"].parent.name == "basketball-v0.1.1"
+    assert calls[1]["runs_dir"].name == "rfdetr_v1_12"
+    assert result["version_csv"].is_file()
 
 
 def test_latest_run_without_export_does_not_substitute_older(fixture_run, tmp_path):

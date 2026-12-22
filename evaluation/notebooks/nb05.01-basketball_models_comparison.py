@@ -10,13 +10,13 @@
 # ---
 
 # %% [markdown]
-# # Basketball-v0.1 Model Comparison
+# # Basketball Model Comparison
 #
 # This notebook consumes immutable evaluation bundles below
 # `OUTPUT_ROOT/evaluation/basketball_large_dataset/`. It does not load model
 # frameworks, start producer processes, run inference, train, or require a GPU.
 # It compares YOLO11n, YOLOX Tiny, YOLOX Nano, RF-DETR Small, and RF-DETR Nano
-# (trained in nb04.04).
+# v1.11 (trained in nb04.04), then RF-DETR v1.12 Nano and Large (nb06.01/02).
 # Missing models remain unavailable until their owning project finishes or
 # recovers a new-protocol full run and publishes its bundle.
 
@@ -66,7 +66,13 @@ ANNOTATIONS = {
 # before comparison. Smoke and truncated candidates are excluded automatically.
 
 # %%
-selections = discover_bundles(OUTPUT_ROOT, selections=RUN_SELECTIONS)
+selections = discover_bundles(
+    OUTPUT_ROOT, selections=RUN_SELECTIONS,
+    source_notebook_prefixes={
+        "rfdetr_small": "nb04.02",
+        "rfdetr_nano": "nb04.04",
+    },
+)
 selection_rows = []
 for model, selection in selections.items():
 	details = selection.report_details()
@@ -128,3 +134,54 @@ for name in ("selection", "metrics_test", "inference_test", "training_test"):
 	if report_path.is_file():
 		report_text = report_path.read_text().replace(f"{WORKSPACE_ROOT}/", "")
 		display(Markdown(report_text))
+
+# %% [markdown]
+# ## RF-DETR v1.11 vs v1.12; v1.12 Nano vs Large
+#
+# Select the newest published full nb06.01/02 bundles independently of nb04.
+# Missing bundles remain unavailable; publish them from the owning RF-DETR project.
+# Exact selections accept run names or absolute bundle directories, as above.
+#
+# The new runs use basketball-v0.1.1. Its train/validation annotations match v0.1,
+# but its test set removes one annotation. Compare validation metrics to assess
+# the version change; test deltas also reflect that annotation correction.
+# Nano uses 640 x 640 and Large 704 x 704, so size comparisons include resolution.
+
+# %%
+RFDETR_1_12_RUN_SELECTIONS: dict[str, str | Path] = {}
+SOURCE_DATASET_1_12 = DATA_ROOT / "composed" / "basketball-v0.1.1" / "coco"
+selections_1_12 = discover_bundles(
+    OUTPUT_ROOT, models=("rfdetr_nano", "rfdetr_large"),
+    selections=RFDETR_1_12_RUN_SELECTIONS,
+    source_notebook_prefixes={
+        "rfdetr_nano": "nb06.01",
+        "rfdetr_large": "nb06.02",
+    },
+)
+reports_1_12 = write_bundle_comparisons(
+    selections_1_12,
+    {split: SOURCE_DATASET_1_12 / "annotations" / f"instances_{split}.json"
+     for split in ("val", "test")},
+    REPORT_DIR / "rfdetr_v1_12", omit_incompatible_timings=True,
+)
+for split in ("val", "test"):
+    version_comparison = pd.concat([
+        reports[split].assign(
+            rfdetr_version=reports[split]["model"].map({
+                model: (selection.bundle[f"{split}_predictions"]["metadata"].get(
+                    "rfdetr_version", "unknown") if selection.bundle else "1.11")
+                for model, selection in selections.items() if model.startswith("rfdetr")}),
+            dataset="basketball-v0.1"),
+        reports_1_12[split].assign(
+            rfdetr_version=reports_1_12[split]["model"].map({
+                model: (selection.bundle[f"{split}_predictions"]["metadata"].get(
+                    "rfdetr_version", "unknown") if selection.bundle else "1.12")
+                for model, selection in selections_1_12.items()}),
+            dataset="basketball-v0.1.1"),
+    ], ignore_index=True)
+    version_comparison.to_csv(REPORT_DIR / f"comparison_versions_{split}.csv", index=False)
+    display(Markdown(f"### {split.title()}: versions and model sizes"))
+    display(version_comparison.reindex(columns=[
+        "model", "rfdetr_version", "dataset", "status", "resolution", "parameters",
+        "ap50", "ap50_95", "precision", "recall", "f1", "training_total_hours",
+    ]))

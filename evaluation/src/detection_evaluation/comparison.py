@@ -154,6 +154,7 @@ def discover_bundles(
     *,
     models: Sequence[str] = MODEL_NAMES,
     selections: Mapping[str, str | Path] | None = None,
+    source_notebook_prefixes: Mapping[str, str] | None = None,
 ) -> dict[str, BundleSelection]:
     """
     Select compatible complete full bundles, retaining missing models as unavailable.
@@ -161,10 +162,12 @@ def discover_bundles(
     Automatic selection reads every published candidate once, then chooses the
     newest by immutable protocol UTC timestamp and run directory name. Explicit
     selections are strict and therefore surface missing, invalid, or smoke paths.
+    Optional notebook prefixes distinguish experiments sharing a model identifier.
     """
     root = Path(output_root).expanduser().resolve() / "evaluation" / "basketball_large_dataset"
     requested = selections or {}
-    unknown = set(requested) - set(models)
+    sources = source_notebook_prefixes or {}
+    unknown = (set(requested) | set(sources)) - set(models)
     if unknown:
         raise ValueError(f"Unknown comparison model selections: {sorted(unknown)}")
     results: dict[str, BundleSelection] = {}
@@ -177,6 +180,10 @@ def discover_bundles(
                     f"No published bundle for explicitly selected {model}: {path}"
                 )
             results[model] = _read_candidate(model, path)
+            if model in sources and not (
+                results[model].bundle["manifest"]["provenance"]["source_notebook"]
+            ).startswith(sources[model]):
+                raise ValueError(f"Selected {model} bundle has a different source notebook")
             continue
         if not model_root.is_dir():
             results[model] = BundleSelection(
@@ -194,7 +201,11 @@ def discover_bundles(
             if not path.is_dir() or not (path / BUNDLE_MANIFEST_FILE_NAME).is_file():
                 continue
             try:
-                candidates.append(_read_candidate(model, path, allow_smoke=True))
+                candidate = _read_candidate(model, path, allow_smoke=True)
+                if model not in sources or (
+                    candidate.bundle["manifest"]["provenance"]["source_notebook"]
+                ).startswith(sources[model]):
+                    candidates.append(candidate)
             except ValueError as error:
                 if "smoke or uses a truncated dataset" not in str(error):
                     raise

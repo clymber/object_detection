@@ -123,6 +123,8 @@ def _publish_bundle(
     median: float = 10.0,
     host: str = "renku-test-host",
     incomplete_timing: bool = False,
+    source_notebook: str | None = None,
+    rfdetr_version: str | None = None,
 ) -> Path:
     """
     Publish one full Stage 3 fixture bundle with deterministic provenance and timing.
@@ -133,7 +135,7 @@ def _publish_bundle(
         run_dir,
         logical_dataset="basketball",
         model=model,
-        source_notebook=f"{model}.ipynb",
+        source_notebook=source_notebook or f"{model}.ipynb",
         original_utc=datetime(2026, 9, 19, hour, tzinfo=UTC),
         training_settings=settings,
         smoke_run=smoke_run,
@@ -186,6 +188,8 @@ def _publish_bundle(
         "postprocessing": {"score_floor": 0.001},
         "benchmark": _benchmark(median, host=host),
     }
+    if rfdetr_version:
+        common_metadata["rfdetr_version"] = rfdetr_version
     generated = (
         predictions
         if predictions is not None
@@ -218,6 +222,79 @@ def _publish_bundle(
         parameter_count=1000,
     )
     return bundle_dir
+
+
+def test_discovery_separates_versions_with_the_same_model_id(tmp_path):
+    """
+    Preserve legacy and current Nano results without mixing canonical datasets.
+    """
+    annotations = {split: _annotations(tmp_path, split) for split in ("val", "test")}
+    output = tmp_path / "outputs"
+    legacy = _publish_bundle(
+        tmp_path, output, annotations, model="rfdetr_nano", run_name="legacy",
+        hour=12, source_notebook="nb04.04-rfdetr_nano-basketball.ipynb",
+    )
+    current = _publish_bundle(
+        tmp_path, output, annotations, model="rfdetr_nano", run_name="current",
+        hour=13, source_fingerprint="b" * 64,
+        source_notebook="nb06.01.01-rfdetr_nano-basketball.ipynb",
+    )
+    for prefix, expected in (("nb04.04", legacy), ("nb06.01", current)):
+        selected = discover_bundles(
+            output, models=("rfdetr_nano",),
+            source_notebook_prefixes={"rfdetr_nano": prefix},
+        )
+        assert selected["rfdetr_nano"].bundle_dir == expected
+    with pytest.raises(ValueError, match="different source notebook"):
+        discover_bundles(
+            output, models=("rfdetr_nano",), selections={"rfdetr_nano": current},
+            source_notebook_prefixes={"rfdetr_nano": "nb04.04"},
+        )
+    selected = discover_bundles(
+        output, models=("rfdetr_nano",),
+        source_notebook_prefixes={"rfdetr_nano": "nb06.99"},
+    )
+    assert not selected["rfdetr_nano"].available
+
+
+def test_model_notebook_retains_both_nano_versions(tmp_path, monkeypatch):
+    """
+    Execute the notebook with separate version bundles and preserve missing Large.
+    """
+    from runpy import run_path
+
+    import IPython.display
+
+    from detection_evaluation import config
+
+    output = tmp_path / "outputs"
+    monkeypatch.setattr(config, "DATA_ROOT", tmp_path / "data")
+    monkeypatch.setattr(config, "OUTPUT_ROOT", output)
+    monkeypatch.setattr(config, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(IPython.display, "display", lambda *args: None)
+    for dataset, run, source, hour, fingerprint in (
+        ("basketball-v0.1", "legacy", "nb04.04-rfdetr_nano-basketball.ipynb", 12, "a"),
+        ("basketball-v0.1.1", "current", "nb06.01.01-rfdetr_nano-basketball.ipynb", 13, "b"),
+    ):
+        annotation_dir = config.DATA_ROOT / "composed" / dataset / "coco/annotations"
+        annotation_dir.mkdir(parents=True)
+        annotations = {
+            split: _annotations(annotation_dir, split)
+            for split in ("val", "test")
+        }
+        _publish_bundle(
+            tmp_path, output, annotations, model="rfdetr_nano", run_name=run,
+            hour=hour, source_notebook=source, source_fingerprint=fingerprint * 64,
+            rfdetr_version="1.11.2" if run == "legacy" else "1.12.1",
+        )
+    notebook = Path(__file__).parents[1] / "notebooks/nb05.01-basketball_models_comparison.py"
+    result = run_path(str(notebook))
+    table = result["version_comparison"]
+    nano = table[table["model"] == "rfdetr_nano"]
+    assert nano["rfdetr_version"].tolist() == ["1.11.2", "1.12.1"]
+    assert nano["status"].tolist() == ["available", "available"]
+    assert table.loc[table["model"] == "rfdetr_large", "status"].item() == "unavailable"
+    assert (result["REPORT_DIR"] / "comparison_versions_test.csv").is_file()
 
 
 @pytest.fixture
