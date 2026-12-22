@@ -13,6 +13,7 @@ to give each project its own interpreter, tests, and notebook kernel.
 | [Evaluation](evaluation/README.md) | Neutral artifacts and metrics | `object-detection-evaluation` |
 | [Dataset](dataset/README.md) | COCO/Datumaro preparation | `object-detection-dataset` |
 | [RF-DETR](rfdetr/README.md) | RF-DETR experiments | `object-detection-rfdetr` |
+| [RF-DETR v1.12.x](rfdetr_v1_12/README.md) | Nano/Large on basketball-v0.1.1 | `object-detection-rfdetr_v1_12` |
 | [Ultralytics](ultralytics/README.md) | Ultralytics experiments | `object-detection-ultralytics` |
 | [YOLOX](yolox/README.md) | YOLOX experiments | `object-detection-yolox` |
 | [Notebook Tools](notebook-tools/README.md) | Jupytext/Jupyter tooling | `object-detection-notebooks` |
@@ -43,6 +44,7 @@ From the repository root, set up only the projects you need:
 ```bash
 bash scripts/setup_conda_envs.sh detection_common evaluation dataset
 bash scripts/setup_conda_envs.sh rfdetr
+bash scripts/setup_conda_envs.sh rfdetr_v1_12
 bash scripts/setup_conda_envs.sh ultralytics yolox
 bash scripts/setup_conda_envs.sh notebook-tools
 ```
@@ -66,6 +68,8 @@ conda run -p .conda/envs/object-detection-common python -m pytest detection_comm
 conda run -p .conda/envs/object-detection-evaluation python -m pytest evaluation/tests
 conda run -p .conda/envs/object-detection-dataset python -m pytest dataset/tests
 conda run -p .conda/envs/object-detection-rfdetr python -m pytest rfdetr/tests
+conda run -p .conda/envs/object-detection-rfdetr_v1_12 \
+  python -m pytest rfdetr_v1_12/tests
 conda run -p .conda/envs/object-detection-ultralytics python -m pytest ultralytics/tests
 conda run -p .conda/envs/object-detection-yolox python -m pytest yolox/tests
 ```

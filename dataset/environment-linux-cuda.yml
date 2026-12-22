@@ -9,10 +9,12 @@ dependencies:
   - pandas>=2.3,<3
   - jinja2
   - pillow
+  - ffmpeg
   - scikit-learn
   - ipykernel
   - ipywidgets
   - pip:
       - datumaro==1.13.11
+      - ImageHash>=4.3,<5
       - roboflow==1.4.2
       - opencv-python-headless>=4.10,<5

@@ -11,6 +11,7 @@
     "ultralytics/**",
     "yolox/**",
     "rfdetr/**",
+    "rfdetr_v1_12/**",
     "evaluation/**",
     "detection_common/**"
   ],
@@ -19,10 +20,18 @@
     "ultralytics": true,
     "yolox": true,
     "rfdetr": true,
+    "rfdetr_v1_12": true,
     "evaluation": true,
     "detection_common": true,
     "notebook-tools": true,
     "documents": true
   },
-  "makefile.configureOnOpen": false
+  "makefile.configureOnOpen": false,
+  "python-envs.pythonProjects": [
+    {
+      "path": ".",
+      "envManager": "ms-python.python:conda",
+      "packageManager": "ms-python.python:conda"
+    }
+  ]
 }

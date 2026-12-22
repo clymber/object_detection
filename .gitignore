@@ -1,5 +1,10 @@
 # Ignore Jupyter notebooks, keep Jupytext notebooks instead.
 *.ipynb
+!/dataset/notebooks/nb01.07-ball_detect_dataset/*.ipynb
+!/rfdetr/notebooks/nb04.03-offline_video_inference.ipynb
+!/evaluation/notebooks/nb05.01-basketball_models_comparison.ipynb
+!/evaluation/notebooks/nb05.03-onnx_model_inference.ipynb
+!/evaluation/notebooks/nb05.04-onnx_video_inference.ipynb
 .notebook-stamps/
 
 /scripts/notebook_tasks.json*
@@ -7,6 +12,18 @@
 # File systems specific and temporary files
 .DS_Store
 ~$*
+
+# Xcode user settings and generated build data
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Locally staged iOS models, sample images and development videos.
+/ios/ENABLECoreMLBench/ENABLECoreMLBench/Models/*.mlpackage/
+/ios/ENABLECoreMLBench/ENABLECoreMLBench/Resources/TestImages/*.jpg
+/ios/ENABLECoreMLBench/ENABLECoreMLBench/Resources/TestImages/*.png
+/ios/ENABLECoreMLBench/ENABLECoreMLBench/Resources/TestVideos/*.mp4
+/ios/ENABLECoreMLBench/results/
 
 # Share portable folder settings, but not machine-specific VS Code state.
 **/.vscode/*
@@ -21,10 +38,11 @@ runs/
 **/notebooks/weights/
 /models/
 
+# ONNX Runtime telemetry session artifact
+:memory:.ses
+
 # outputs
 outputs/*
-!outputs/reports/
-!outputs/reports/**
 
 # Datasets / downloaded demo data
 data/raw/
@@ -127,6 +145,8 @@ celerybeat.pid
 .env
 .envrc
 /.roboflow_api_key
+/dataset/notebooks/.cvat_login
+/dataset/notebooks/.cvat_export.toml
 .venv
 .venv-renku/
 .venv-renku-rfdetr/
@@ -170,4 +190,4 @@ cython_debug/
 
 # Temporary project plans
 /plans/*
-!/plans/nb05.01-basketball-models-comparison.md
+/documents/daily_*.md

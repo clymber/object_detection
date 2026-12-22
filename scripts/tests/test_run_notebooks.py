@@ -354,6 +354,21 @@ class NotebookRunnerTests(unittest.TestCase):
         self.assertEqual(self.read_manifest()[0]["status"], "error")
         self.assertEqual(self.calls(), [])
 
+    def test_rfdetr_v1_12_selects_its_own_kernel(self):
+        """
+        Route the new sibling's notebook through its independent Conda kernel.
+        """
+        entry = self.task(
+            "rfdetr_v1_12/notebooks/nb06.02.01-rfdetr_large-basketball.py"
+        )
+        self.write_manifest([entry])
+        result = self.run_cli("-f", str(self.manifest))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            "--ExecutePreprocessor.kernel_name=object-detection-rfdetr_v1_12",
+            self.calls()[0]["args"],
+        )
+
     def test_make_run_notebook_and_shorthand_still_work(self):
         entry = self.task("evaluation/notebooks/nb99.99-example.ipynb")
         self.write_manifest([entry])

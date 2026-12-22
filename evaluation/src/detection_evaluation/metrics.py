@@ -90,6 +90,44 @@ def _iou(first: Sequence[float], second: Sequence[float]) -> float:
     return intersection / union if union else 0.0
 
 
+def match_prediction_counts(
+    ground_truth: Sequence[dict],
+    predictions: Sequence[dict],
+    *,
+    iou_threshold: float = 0.5,
+) -> dict[str, int]:
+    """
+    Count score-ordered, one-to-one matches for one image's filtered predictions.
+
+    Apply confidence and detection limits before calling. Predictions match
+    only unmatched ground-truth boxes of the same category, by maximum IoU.
+    """
+    if not 0 < iou_threshold <= 1:
+        raise ValueError("iou_threshold must be in (0, 1]")
+    matched: set[int] = set()
+    true_positives = false_positives = 0
+    for detection in sorted(predictions, key=lambda row: -row["score"]):
+        overlaps = [
+            (_iou(detection["bbox"], target["bbox"]), index)
+            for index, target in enumerate(ground_truth)
+            if index not in matched
+            and detection["category_id"] == target["category_id"]
+        ]
+        overlap, index = max(overlaps, default=(0.0, -1))
+        if overlap >= iou_threshold and index >= 0:
+            matched.add(index)
+            true_positives += 1
+        else:
+            false_positives += 1
+    return {
+        "ground_truth": len(ground_truth),
+        "predicted": len(predictions),
+        "true_positives": true_positives,
+        "false_positives": false_positives,
+        "false_negatives": len(ground_truth) - len(matched),
+    }
+
+
 def evaluate_predictions(
     annotation_path: Path | str,
     predictions: Sequence[dict],
@@ -157,26 +195,17 @@ def evaluate_predictions(
     negatives = negative_false_positives = negative_with_detections = 0
     for image in ground_truth["images"]:
         targets = actual[image["id"]]
-        matched: set[int] = set()
         candidates = predicted[image["id"]]
         if not targets:
             negatives += 1
             negative_false_positives += len(candidates)
             negative_with_detections += bool(candidates)
-        for detection in candidates:
-            overlaps = [
-                (_iou(detection["bbox"], target["bbox"]), index)
-                for index, target in enumerate(targets)
-                if index not in matched
-                and detection["category_id"] == target["category_id"]
-            ]
-            overlap, index = max(overlaps, default=(0.0, -1))
-            if overlap >= iou_threshold and index >= 0:
-                matched.add(index)
-                true_positives += 1
-            else:
-                false_positives += 1
-        false_negatives += len(targets) - len(matched)
+        counts = match_prediction_counts(
+            targets, candidates, iou_threshold=iou_threshold
+        )
+        true_positives += counts["true_positives"]
+        false_positives += counts["false_positives"]
+        false_negatives += counts["false_negatives"]
     precision = true_positives / max(1, true_positives + false_positives)
     recall = true_positives / max(1, true_positives + false_negatives)
     stats = [float(value) if value >= 0 else None for value in evaluator.stats]
@@ -555,9 +584,10 @@ def write_comparison(
     *,
     split: str,
     training_summaries: Mapping[str, Mapping[str, Any] | None] | None = None,
+    omit_incompatible_timings: bool = False,
 ) -> pd.DataFrame:
     """
-    Re-evaluate all available exports with the same policy and save comparison reports.
+    Re-evaluate exports, optionally omitting timings that differ from the first benchmark.
     """
     summaries = training_summaries or {}
     unknown_summaries = set(summaries) - set(artifacts)
@@ -598,10 +628,13 @@ def write_comparison(
                     for name, value in signature.items()
                     if value != benchmark_reference[1][name]
                 ]
-                raise ValueError(
+                reason = (
                     f"Incomparable benchmarks for {benchmark_reference[0]} and "
                     f"{model}: {', '.join(differences)} differ"
                 )
+                if not omit_incompatible_timings:
+                    raise ValueError(reason)
+                timing = {**_benchmark_columns(None), "timing_unavailable_reason": reason}
         reports[model] = {
             "metadata": metadata,
             "metrics": metrics,
@@ -682,6 +715,7 @@ def write_comparison(
             "latency_ms_median",
             "latency_ms_mean",
             "batch_one_images_per_second",
+            "timing_unavailable_reason",
         ],
     )
     _write_report_view(
@@ -742,12 +776,14 @@ def write_comparison(
             ),
             (
                 "Batch-1 images/s is 1000 divided by median latency and is not "
-                "batched throughput. A dash means that artifact was not benchmarked."
+                "batched throughput. A dash means timing is unavailable; see the "
+                "inference report for any benchmark incompatibility."
             ),
             (
                 "Displayed timings share the protocol, warm-up, image sequence, "
-                "precision, batch size, host, and accelerator; incompatible "
-                "benchmarks are rejected. Historical timings remain separate."
+                "precision, batch size, host, and accelerator of the first benchmark. "
+                "Incompatible timings are omitted when requested; otherwise they "
+                "are rejected. Original benchmarks remain in artifact metadata."
             ),
         ]
     )

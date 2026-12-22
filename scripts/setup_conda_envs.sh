@@ -8,6 +8,7 @@ readonly subprojects=(
     "evaluation"
     "dataset"
     "rfdetr"
+    "rfdetr_v1_12"
     "ultralytics"
     "yolox"
     "notebook-tools"
@@ -65,7 +66,7 @@ environment_name() {
             printf '%s-common' "$workspace_id" ;;
         notebook-tools)
             printf '%s-notebooks' "$workspace_id" ;;
-        evaluation|dataset|rfdetr|ultralytics|yolox)
+        evaluation|dataset|rfdetr|rfdetr_v1_12|ultralytics|yolox)
             printf '%s-%s' "$workspace_id" "$subproject" ;;
         *)
             return 2 ;;
@@ -132,11 +133,11 @@ install_workspace_packages() {
         dataset)
             installs+=("$workspace_root/dataset")
             ;;
-        rfdetr)
+        rfdetr|rfdetr_v1_12)
             installs+=(
                 "$workspace_root/evaluation"
                 "$workspace_root/dataset"
-                "$workspace_root/rfdetr"
+                "$workspace_root/$project"
             )
             ;;
         ultralytics)
@@ -169,12 +170,15 @@ validate_environment() {
     local env_prefix="$2"
 
     if [[ "$profile" == linux-cuda &&
-          "$project" =~ ^(rfdetr|ultralytics|yolox)$ ]]; then
+          "$project" =~ ^(rfdetr|rfdetr_v1_12|ultralytics|yolox)$ ]]; then
         conda_cmd run -p "$env_prefix" python \
             "$workspace_root/scripts/check_linux_gpu.py" "$project"
         if [[ "$project" == rfdetr ]]; then
             conda_cmd run -p "$env_prefix" python \
                 "$workspace_root/scripts/check_renku_rfdetr.py"
+        elif [[ "$project" == rfdetr_v1_12 ]]; then
+            conda_cmd run -p "$env_prefix" python \
+                "$workspace_root/rfdetr_v1_12/scripts/check_runtime.py" --device cuda
         fi
     fi
     conda_cmd run -p "$env_prefix" python -m pip check

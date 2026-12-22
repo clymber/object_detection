@@ -24,7 +24,37 @@ from detection_evaluation import (
     write_prediction_artifact,
 )
 
-MODELS = ("yolo11n", "yolox_tiny", "yolox_nano", "rfdetr_small")
+MODELS = ("yolo11n", "yolox_tiny", "yolox_nano", "rfdetr_small", "rfdetr_nano")
+
+
+def test_versioned_comparison_rejects_previous_annotation_export(tmp_path):
+    """Select a new-source bundle and evaluate only against that source's COCO."""
+    (tmp_path / "basketball-v0.1/coco/annotations").mkdir(parents=True)
+    (tmp_path / "coco_basketball/annotations").mkdir(parents=True)
+    annotations = {
+        split: _annotations(tmp_path / "basketball-v0.1/coco/annotations", split)
+        for split in ("val", "test")
+    }
+    old = {
+        split: _annotations(tmp_path / "coco_basketball/annotations", split)
+        for split in ("val", "test")
+    }
+    for path in old.values():
+        document = read_json(path)
+        document["info"] = {"dataset_version": "old"}
+        write_json(path, document)
+    output = tmp_path / "outputs"
+    _publish_bundle(
+        tmp_path, output, annotations, model="yolo11n", run_name="new-version", hour=12
+    )
+    selections = discover_bundles(
+        output, models=("yolo11n",), selections={"yolo11n": "new-version"}
+    )
+    assert set(
+        write_bundle_comparisons(selections, annotations, tmp_path / "reports/new")
+    ) == {"val", "test"}
+    with pytest.raises(ValueError, match="different dataset/split"):
+        write_bundle_comparisons(selections, old, tmp_path / "reports/old")
 
 
 def _annotations(root: Path, split: str) -> Path:
@@ -93,6 +123,8 @@ def _publish_bundle(
     median: float = 10.0,
     host: str = "renku-test-host",
     incomplete_timing: bool = False,
+    source_notebook: str | None = None,
+    rfdetr_version: str | None = None,
 ) -> Path:
     """
     Publish one full Stage 3 fixture bundle with deterministic provenance and timing.
@@ -103,7 +135,7 @@ def _publish_bundle(
         run_dir,
         logical_dataset="basketball",
         model=model,
-        source_notebook=f"{model}.ipynb",
+        source_notebook=source_notebook or f"{model}.ipynb",
         original_utc=datetime(2026, 9, 19, hour, tzinfo=UTC),
         training_settings=settings,
         smoke_run=smoke_run,
@@ -156,6 +188,8 @@ def _publish_bundle(
         "postprocessing": {"score_floor": 0.001},
         "benchmark": _benchmark(median, host=host),
     }
+    if rfdetr_version:
+        common_metadata["rfdetr_version"] = rfdetr_version
     generated = (
         predictions
         if predictions is not None
@@ -190,6 +224,79 @@ def _publish_bundle(
     return bundle_dir
 
 
+def test_discovery_separates_versions_with_the_same_model_id(tmp_path):
+    """
+    Preserve legacy and current Nano results without mixing canonical datasets.
+    """
+    annotations = {split: _annotations(tmp_path, split) for split in ("val", "test")}
+    output = tmp_path / "outputs"
+    legacy = _publish_bundle(
+        tmp_path, output, annotations, model="rfdetr_nano", run_name="legacy",
+        hour=12, source_notebook="nb04.04-rfdetr_nano-basketball.ipynb",
+    )
+    current = _publish_bundle(
+        tmp_path, output, annotations, model="rfdetr_nano", run_name="current",
+        hour=13, source_fingerprint="b" * 64,
+        source_notebook="nb06.01.01-rfdetr_nano-basketball.ipynb",
+    )
+    for prefix, expected in (("nb04.04", legacy), ("nb06.01", current)):
+        selected = discover_bundles(
+            output, models=("rfdetr_nano",),
+            source_notebook_prefixes={"rfdetr_nano": prefix},
+        )
+        assert selected["rfdetr_nano"].bundle_dir == expected
+    with pytest.raises(ValueError, match="different source notebook"):
+        discover_bundles(
+            output, models=("rfdetr_nano",), selections={"rfdetr_nano": current},
+            source_notebook_prefixes={"rfdetr_nano": "nb04.04"},
+        )
+    selected = discover_bundles(
+        output, models=("rfdetr_nano",),
+        source_notebook_prefixes={"rfdetr_nano": "nb06.99"},
+    )
+    assert not selected["rfdetr_nano"].available
+
+
+def test_model_notebook_retains_both_nano_versions(tmp_path, monkeypatch):
+    """
+    Execute the notebook with separate version bundles and preserve missing Large.
+    """
+    from runpy import run_path
+
+    import IPython.display
+
+    from detection_evaluation import config
+
+    output = tmp_path / "outputs"
+    monkeypatch.setattr(config, "DATA_ROOT", tmp_path / "data")
+    monkeypatch.setattr(config, "OUTPUT_ROOT", output)
+    monkeypatch.setattr(config, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(IPython.display, "display", lambda *args: None)
+    for dataset, run, source, hour, fingerprint in (
+        ("basketball-v0.1", "legacy", "nb04.04-rfdetr_nano-basketball.ipynb", 12, "a"),
+        ("basketball-v0.1.1", "current", "nb06.01.01-rfdetr_nano-basketball.ipynb", 13, "b"),
+    ):
+        annotation_dir = config.DATA_ROOT / "composed" / dataset / "coco/annotations"
+        annotation_dir.mkdir(parents=True)
+        annotations = {
+            split: _annotations(annotation_dir, split)
+            for split in ("val", "test")
+        }
+        _publish_bundle(
+            tmp_path, output, annotations, model="rfdetr_nano", run_name=run,
+            hour=hour, source_notebook=source, source_fingerprint=fingerprint * 64,
+            rfdetr_version="1.11.2" if run == "legacy" else "1.12.1",
+        )
+    notebook = Path(__file__).parents[1] / "notebooks/nb05.01-basketball_models_comparison.py"
+    result = run_path(str(notebook))
+    table = result["version_comparison"]
+    nano = table[table["model"] == "rfdetr_nano"]
+    assert nano["rfdetr_version"].tolist() == ["1.11.2", "1.12.1"]
+    assert nano["status"].tolist() == ["available", "available"]
+    assert table.loc[table["model"] == "rfdetr_large", "status"].item() == "unavailable"
+    assert (result["REPORT_DIR"] / "comparison_versions_test.csv").is_file()
+
+
 @pytest.fixture
 def comparison_inputs(tmp_path: Path) -> tuple[Path, dict[str, Path]]:
     """
@@ -204,7 +311,7 @@ def test_discovery_orders_explicitly_selects_and_writes_full_reports(
     comparison_inputs: tuple[Path, dict[str, Path]],
 ) -> None:
     """
-    Select four full bundles by immutable time and report known metrics and timing.
+    Select five full bundles by immutable time and report known metrics and timing.
     """
     output_root, annotations = comparison_inputs
     _publish_bundle(
@@ -237,6 +344,8 @@ def test_discovery_orders_explicitly_selects_and_writes_full_reports(
             median=10.0 * index,
         )
     selections = discover_bundles(output_root)
+    assert tuple(selections) == MODELS
+    assert all(selection.available for selection in selections.values())
     assert selections["yolo11n"].bundle_dir == latest
     reports = write_bundle_comparisons(
         selections,
@@ -247,6 +356,11 @@ def test_discovery_orders_explicitly_selects_and_writes_full_reports(
     assert test.loc["yolo11n", "ap50_95"] == pytest.approx(1)
     assert test.loc["yolox_nano", "ap50_95"] == pytest.approx(0)
     assert test.loc["rfdetr_small", "latency_ms_median"] == 30
+    for split_report in reports.values():
+        nano = split_report.set_index("model").loc["rfdetr_nano"]
+        assert nano["ap50_95"] == pytest.approx(1)
+        assert nano["latency_ms_median"] == 40
+        assert nano["training_total_hours"] == pytest.approx(600 / 3600)
     assert test.loc["yolo11n", "training_total_hours"] == pytest.approx(600 / 3600)
     report_dir = output_root / "comparisons" / "basketball_large_dataset"
     for split in ("val", "test"):
@@ -259,6 +373,10 @@ def test_discovery_orders_explicitly_selects_and_writes_full_reports(
     assert selection["training"]["attempts"][0]["timing_protocol"] == "monotonic-synchronized-v1"
     explicit = discover_bundles(output_root, selections={"yolo11n": "older"})
     assert explicit["yolo11n"].bundle_dir.name == "older"
+    explicit_nano = discover_bundles(
+        output_root, selections={"rfdetr_nano": "run-rfdetr_nano"}
+    )
+    assert explicit_nano["rfdetr_nano"].bundle_dir.name == "run-rfdetr_nano"
 
 
 def test_discovery_marks_missing_and_skips_smoke_or_truncated_candidates(
@@ -287,7 +405,9 @@ def test_discovery_marks_missing_and_skips_smoke_or_truncated_candidates(
         hour=10,
         train_batch_limit=1,
     )
-    selections = discover_bundles(output_root, models=("yolo11n", "yolox_tiny"))
+    selections = discover_bundles(output_root)
+    assert not selections["rfdetr_nano"].available
+    assert "No published bundle" in selections["rfdetr_nano"].unavailable_reason
     assert not selections["yolo11n"].available
     assert "recover" in selections["yolo11n"].unavailable_reason
     assert not selections["yolox_tiny"].available
@@ -414,6 +534,18 @@ def test_selected_snapshot_survives_republication_and_rejects_mixed_benchmarks(
     all_models = discover_bundles(output_root, models=("yolo11n", "yolox_tiny"))
     with pytest.raises(ValueError, match="Incomparable benchmarks"):
         write_bundle_comparisons(all_models, annotations, tmp_path / "mixed-reports")
+    reports = write_bundle_comparisons(
+        all_models, annotations, tmp_path / "accuracy-reports",
+        omit_incompatible_timings=True,
+    )
+    for report in reports.values():
+        rows = report.set_index("model")
+        assert rows.loc["yolo11n", "latency_ms_median"] == 10
+        candidate = rows.loc["yolox_tiny"]
+        assert candidate["ap50_95"] == pytest.approx(1)
+        assert candidate["training_total_hours"] == pytest.approx(600 / 3600)
+        assert candidate[["latency_ms_median", "batch_one_images_per_second"]].isna().all()
+        assert "host differ" in candidate["timing_unavailable_reason"]
 
 
 def test_consumer_imports_no_producer_modules_or_subprocesses(

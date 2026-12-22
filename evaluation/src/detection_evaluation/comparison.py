@@ -16,7 +16,7 @@ from detection_common.utils.json_io import write_json
 from .metrics import write_comparison
 from .run_protocol import BUNDLE_MANIFEST_FILE_NAME, read_bundle
 
-MODEL_NAMES = ("yolo11n", "yolox_tiny", "yolox_nano", "rfdetr_small")
+MODEL_NAMES = ("yolo11n", "yolox_tiny", "yolox_nano", "rfdetr_small", "rfdetr_nano")
 LOGICAL_DATASET = "basketball"
 
 
@@ -154,6 +154,7 @@ def discover_bundles(
     *,
     models: Sequence[str] = MODEL_NAMES,
     selections: Mapping[str, str | Path] | None = None,
+    source_notebook_prefixes: Mapping[str, str] | None = None,
 ) -> dict[str, BundleSelection]:
     """
     Select compatible complete full bundles, retaining missing models as unavailable.
@@ -161,10 +162,12 @@ def discover_bundles(
     Automatic selection reads every published candidate once, then chooses the
     newest by immutable protocol UTC timestamp and run directory name. Explicit
     selections are strict and therefore surface missing, invalid, or smoke paths.
+    Optional notebook prefixes distinguish experiments sharing a model identifier.
     """
     root = Path(output_root).expanduser().resolve() / "evaluation" / "basketball_large_dataset"
     requested = selections or {}
-    unknown = set(requested) - set(models)
+    sources = source_notebook_prefixes or {}
+    unknown = (set(requested) | set(sources)) - set(models)
     if unknown:
         raise ValueError(f"Unknown comparison model selections: {sorted(unknown)}")
     results: dict[str, BundleSelection] = {}
@@ -177,6 +180,10 @@ def discover_bundles(
                     f"No published bundle for explicitly selected {model}: {path}"
                 )
             results[model] = _read_candidate(model, path)
+            if model in sources and not (
+                results[model].bundle["manifest"]["provenance"]["source_notebook"]
+            ).startswith(sources[model]):
+                raise ValueError(f"Selected {model} bundle has a different source notebook")
             continue
         if not model_root.is_dir():
             results[model] = BundleSelection(
@@ -194,7 +201,11 @@ def discover_bundles(
             if not path.is_dir() or not (path / BUNDLE_MANIFEST_FILE_NAME).is_file():
                 continue
             try:
-                candidates.append(_read_candidate(model, path, allow_smoke=True))
+                candidate = _read_candidate(model, path, allow_smoke=True)
+                if model not in sources or (
+                    candidate.bundle["manifest"]["provenance"]["source_notebook"]
+                ).startswith(sources[model]):
+                    candidates.append(candidate)
             except ValueError as error:
                 if "smoke or uses a truncated dataset" not in str(error):
                     raise
@@ -286,9 +297,11 @@ def write_bundle_comparisons(
     selections: Mapping[str, BundleSelection],
     annotations: Mapping[str, Path | str],
     output_dir: Path | str,
+    *,
+    omit_incompatible_timings: bool = False,
 ) -> dict[str, pd.DataFrame]:
     """
-    Re-evaluate selected bundle snapshots and write comparison plus provenance reports.
+    Re-evaluate bundles, optionally omitting incompatible timings from the reports.
     """
     if set(annotations) != {"val", "test"}:
         raise ValueError("Comparison annotations must contain exactly val and test")
@@ -307,6 +320,7 @@ def write_bundle_comparisons(
             destination,
             split=split,
             training_summaries=summaries,
+            omit_incompatible_timings=omit_incompatible_timings,
         )
     _write_selection_report(selections, destination)
     return reports

@@ -15,6 +15,7 @@ from torchvision.ops import nms
 
 PROJECT_MODULES = {
     "rfdetr": "rfdetr",
+    "rfdetr_v1_12": "rfdetr",
     "ultralytics": "ultralytics",
     "yolox": "yolox.layers.fast_cocoeval",
 }
